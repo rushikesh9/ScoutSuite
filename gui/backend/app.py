@@ -26,8 +26,10 @@ from .scout_runner import (
     run_scan_task, cancel_scan, register_websocket,
     unregister_websocket, active_processes
 )
+from .gcp_auth import router as gcp_auth_router, get_completed_gcp_session
 
 app = FastAPI(title="ScoutSuite GUI Server", version="1.0.0")
+app.include_router(gcp_auth_router)
 
 # Enable CORS for React development server
 app.add_middleware(
@@ -72,6 +74,12 @@ async def get_credentials_list(provider: Optional[str] = None, current_user: dic
 
 @app.post("/api/credentials")
 async def create_new_credential(cred: CredentialCreate, current_user: dict = Depends(get_current_user)):
+    if cred.oauth_session_id:
+        sess = get_completed_gcp_session(cred.oauth_session_id, current_user["id"])
+        cred.raw_file_content = json.dumps(sess["authorized_user_json"], indent=2)
+        cred.file_name = "gcp_authorized_user.json"
+        if sess.get("email") and "email" not in cred.data:
+            cred.data["email"] = sess["email"]
     cred_id = save_credential(cred)
     return {"id": cred_id, "message": "Credential saved successfully"}
 
@@ -125,7 +133,20 @@ async def list_scans(current_user: dict = Depends(get_current_user)):
 async def start_scan(request: ScanCreateRequest, current_user: dict = Depends(get_current_user)):
     scan_id = str(uuid.uuid4())
     start_time = datetime.utcnow().isoformat()
-    
+
+    scan_payload = request.dict()
+    stored_payload = request.dict()
+
+    # Resolve server-side Google OAuth / gcloud session without storing secret tokens in scans table
+    if scan_payload.get("inline_credentials") and scan_payload["inline_credentials"].get("oauth_session_id"):
+        session_id = scan_payload["inline_credentials"]["oauth_session_id"]
+        sess = get_completed_gcp_session(session_id, current_user["id"])
+        scan_payload["inline_credentials"]["authorized_user_json"] = sess["authorized_user_json"]
+        if sess.get("email"):
+            scan_payload["inline_credentials"]["email"] = sess["email"]
+            stored_payload["inline_credentials"]["email"] = sess["email"]
+        stored_payload["inline_credentials"].pop("oauth_session_id", None)
+
     conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute("""
@@ -137,13 +158,13 @@ async def start_scan(request: ScanCreateRequest, current_user: dict = Depends(ge
         request.credential_id,
         "queued",
         start_time,
-        json.dumps(request.dict())
+        json.dumps(stored_payload)
     ))
     conn.commit()
     conn.close()
 
     # Launch background scan worker
-    asyncio.create_task(run_scan_task(scan_id, request.dict()))
+    asyncio.create_task(run_scan_task(scan_id, scan_payload))
     return {"scan_id": scan_id, "status": "queued", "message": "Scan started"}
 
 

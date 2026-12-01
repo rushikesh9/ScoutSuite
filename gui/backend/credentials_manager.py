@@ -16,6 +16,7 @@ class CredentialCreate(BaseModel):
     data: Dict[str, Any]
     raw_file_content: Optional[str] = None
     file_name: Optional[str] = None
+    oauth_session_id: Optional[str] = None
 
 
 class CredentialResponse(BaseModel):
@@ -33,7 +34,8 @@ def mask_sensitive(data: Dict[str, Any]) -> Dict[str, Any]:
     masked = {}
     sensitive_keys = {
         "aws_secret_access_key", "aws_session_token", "client_secret",
-        "password", "access_key_secret", "token", "access_secret", "private_key"
+        "password", "access_key_secret", "token", "access_secret", "private_key",
+        "refresh_token"
     }
     for k, v in data.items():
         if k in sensitive_keys and isinstance(v, str) and v:

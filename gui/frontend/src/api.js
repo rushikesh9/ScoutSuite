@@ -101,6 +101,57 @@ export const dashboardApi = {
   },
 };
 
+export const gcpAuthApi = {
+  getOAuthConfig: async () => {
+    const res = await apiClient.get('/gcp/oauth/config');
+    return res.data;
+  },
+  saveOAuthConfig: async (payload) => {
+    const res = await apiClient.post('/gcp/oauth/config', payload);
+    return res.data;
+  },
+  deleteOAuthConfig: async () => {
+    const res = await apiClient.delete('/gcp/oauth/config');
+    return res.data;
+  },
+  startOAuth: async (payload) => {
+    const res = await apiClient.post('/gcp/oauth/start', payload);
+    return res.data;
+  },
+  getOAuthStatus: async (state) => {
+    const res = await apiClient.get(`/gcp/oauth/status/${encodeURIComponent(state)}`);
+    return res.data;
+  },
+  getGcloudStatus: async () => {
+    const res = await apiClient.get('/gcp/gcloud/status');
+    return res.data;
+  },
+  startGcloudLogin: async () => {
+    const res = await apiClient.post('/gcp/gcloud/login/start');
+    return res.data;
+  },
+  getGcloudLoginStatus: async (sessionId) => {
+    const res = await apiClient.get(`/gcp/gcloud/login/status/${encodeURIComponent(sessionId)}`);
+    return res.data;
+  },
+  submitGcloudCode: async (sessionId, code) => {
+    const res = await apiClient.post(`/gcp/gcloud/login/code/${encodeURIComponent(sessionId)}`, { code });
+    return res.data;
+  },
+  cancelGcloudLogin: async (sessionId) => {
+    const res = await apiClient.post(`/gcp/gcloud/login/cancel/${encodeURIComponent(sessionId)}`);
+    return res.data;
+  },
+  listResources: async ({ sessionId, credentialId, useEnvAdc } = {}) => {
+    const params = {};
+    if (sessionId) params.session_id = sessionId;
+    if (credentialId) params.credential_id = credentialId;
+    if (useEnvAdc) params.use_env_adc = true;
+    const res = await apiClient.get('/gcp/resources', { params });
+    return res.data;
+  },
+};
+
 export const createScanWebSocket = (scanId, onMessage, onError, onClose) => {
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   const host = window.location.host;

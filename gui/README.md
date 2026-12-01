@@ -11,7 +11,7 @@ A graphical web dashboard and orchestration interface for [ScoutSuite](https://g
    - JWT-based authentication session management.
 
 2. **Credentials & Profile Vault (`User/credentials/`)**:
-   - Securely save and manage AWS Access Keys, Named Profiles (`~/.aws/credentials`), GCP Service Account JSON keys, Azure Service Principals, and Kubernetes configs.
+   - Securely save and manage AWS Access Keys, Named Profiles (`~/.aws/credentials`), GCP Service Account JSON keys, **GCP Google Account Sign-In (OAuth 2.0 browser flow or interactive `gcloud` sign-in)**, Azure Service Principals, and Kubernetes configs.
    - Credentials can be reused with a single click or entered as one-time values.
 
 3. **Multi-Step Scan Wizard**:
