@@ -1,0 +1,337 @@
+{
+    "about": "This ruleset covers recommendations from the CIS Microsoft Azure Foundations Benchmark v7.0.0.",
+    "rules": {
+        "aad-guest-users.json": [
+            {
+                "comment": "Recommendation 5.3.2",
+                "enabled": true,
+                "level": "warning",
+                "scored": false
+            }
+        ],
+        "keyvault-not-recoverable.json": [
+            {
+                "comment": "Recommendation 8.3.8",
+                "enabled": true,
+                "level": "danger",
+                "scored": true
+            }
+        ],
+        "keyvault-public-traffic-allowed.json": [
+            {
+                "comment": "Recommendation 8.3.11",
+                "enabled": true,
+                "level": "danger",
+                "scored": true
+            }
+        ],
+        "keyvault-rbac-authorization-disabled.json": [
+            {
+                "comment": "Recommendation 8.3.9",
+                "enabled": true,
+                "level": "warning",
+                "scored": true
+            }
+        ],
+        "logging-monitoring-diagnostic-setting-does-not-exist.json": [
+            {
+                "comment": "Recommendation 6.1.1.1",
+                "enabled": true,
+                "level": "danger",
+                "scored": true
+            }
+        ],
+        "logging-monitoring-log-alert-not-exist-create-policy-assignment.json": [
+            {
+                "comment": "Recommendation 6.1.2.1",
+                "enabled": true,
+                "level": "danger",
+                "scored": true
+            }
+        ],
+        "logging-monitoring-log-alert-not-exist-nsg.json": [
+            {
+                "args": [
+                    "Create/Update Network Security Group",
+                    "5.2.2",
+                    "create_update_NSG_exist"
+                ],
+                "comment": "Recommendation 5.2.2",
+                "enabled": true,
+                "level": "warning"
+            },
+            {
+                "args": [
+                    "Delete Network Security Group",
+                    "5.2.3",
+                    "delete_NSG_exist"
+                ],
+                "comment": "Recommendation 5.2.3",
+                "enabled": true,
+                "level": "warning"
+            }
+        ],
+        "logging-monitoring-log-alert-not-exist-security-solution.json": [
+            {
+                "args": [
+                    "Create/Update Security Solution",
+                    "5.2.4",
+                    "create_update_security_solution_exist"
+                ],
+                "comment": "Recommendation 5.2.4",
+                "enabled": true,
+                "level": "warning"
+            },
+            {
+                "args": [
+                    "Delete Security Solution",
+                    "5.2.5",
+                    "delete_security_solution_exist"
+                ],
+                "comment": "Recommendation 5.2.5",
+                "enabled": true,
+                "level": "warning"
+            }
+        ],
+        "logging-monitoring-logging-key-vault-disabled.json": [
+            {
+                "comment": "Recommendation 6.1.1.4",
+                "enabled": true,
+                "level": "danger",
+                "scored": true
+            }
+        ],
+        "logging-monitoring-profile-does-not-capture-all-activities.json": [
+            {
+                "comment": "Recommendation 6.1.1.2",
+                "enabled": true,
+                "level": "danger",
+                "scored": true
+            }
+        ],
+        "mysql-database-servers-ssl-enforcement-disabled.json": [
+            {
+                "comment": "Recommendation 8.1.7.2 (MySQL SSL)",
+                "enabled": true,
+                "level": "danger",
+                "scored": true
+            }
+        ],
+        "network-security-groups-rule-inbound-service-mssql.json": [
+            {
+                "comment": "Recommendation 7.1.6",
+                "enabled": true,
+                "level": "danger",
+                "scored": true
+            }
+        ],
+        "network-security-groups-rule-inbound-service-udp.json": [
+            {
+                "comment": "Recommendation 7.1.4",
+                "enabled": true,
+                "level": "danger",
+                "scored": true
+            }
+        ],
+        "network-security-groups-rule-inbound-service.json": [
+            {
+                "args": [
+                    "RDP",
+                    "3389",
+                    "6.1"
+                ],
+                "comment": "Recommendation 6.1 (RDP)",
+                "enabled": true,
+                "level": "warning"
+            },
+            {
+                "args": [
+                    "SSH",
+                    "22",
+                    "6.2"
+                ],
+                "comment": "Recommendation 6.2 (SSH)",
+                "enabled": true,
+                "level": "warning"
+            }
+        ],
+        "network-watcher-not-enabled.json": [
+            {
+                "comment": "Recommendation 7.5",
+                "enabled": true,
+                "level": "warning",
+                "scored": true
+            }
+        ],
+        "network-watcher-not-provisioned.json": [
+            {
+                "comment": "Recommendation 7.5 (Provisioning)",
+                "enabled": true,
+                "level": "warning",
+                "scored": true
+            }
+        ],
+        "postgresql-database-servers-ssl-enforcement-disabled.json": [
+            {
+                "comment": "Recommendation 8.1.7.2 (PostgreSQL SSL)",
+                "enabled": true,
+                "level": "danger",
+                "scored": true
+            }
+        ],
+        "rbac-administering-resource-locks-assigned.json": [
+            {
+                "comment": "Recommendation 5.5",
+                "enabled": true,
+                "level": "warning",
+                "scored": false
+            }
+        ],
+        "rbac-custom-subscription-owner-role-not-allowed.json": [
+            {
+                "comment": "Recommendation 5.4",
+                "enabled": true,
+                "level": "danger",
+                "scored": true
+            }
+        ],
+        "securitycenter-security-contacts-email-not-set.json": [
+            {
+                "comment": "Recommendation 8.1.15",
+                "enabled": true,
+                "level": "danger",
+                "scored": true
+            }
+        ],
+        "securitycenter-security-contacts-no-admin-email-notifications.json": [
+            {
+                "comment": "Recommendation 8.1.14",
+                "enabled": true,
+                "level": "danger",
+                "scored": true
+            }
+        ],
+        "securitycenter-security-contacts-no-email-notifications.json": [
+            {
+                "comment": "Recommendation 8.1.16",
+                "enabled": true,
+                "level": "danger",
+                "scored": true
+            }
+        ],
+        "securitycenter-settings-WDATP-integration-disabled.json": [
+            {
+                "comment": "Recommendation 8.1.3.3",
+                "enabled": true,
+                "level": "warning",
+                "scored": true
+            }
+        ],
+        "securitycenter-standard-tier-not-enabled.json": [
+            {
+                "comment": "Recommendation 8.1.3.1",
+                "enabled": true,
+                "level": "danger",
+                "scored": true
+            }
+        ],
+        "sqldatabase-allow-any-ip.json": [
+            {
+                "comment": "Database Firewall Rule (Public IP)",
+                "enabled": true,
+                "level": "danger",
+                "scored": true
+            }
+        ],
+        "sqldatabase-databases-no-transparent-data-encryption.json": [
+            {
+                "comment": "Database Transparent Data Encryption",
+                "enabled": true,
+                "level": "danger",
+                "scored": true
+            }
+        ],
+        "sqldatabase-servers-no-auditing.json": [
+            {
+                "comment": "SQL Database Auditing",
+                "enabled": true,
+                "level": "danger",
+                "scored": true
+            }
+        ],
+        "sqldatabase-servers-no-threat-detection.json": [
+            {
+                "comment": "Recommendation 8.1.7.3",
+                "enabled": true,
+                "level": "danger",
+                "scored": true
+            }
+        ],
+        "storageaccount-access-keys-not-rotated.json": [
+            {
+                "args": [
+                    "90"
+                ],
+                "comment": "Recommendation 9.2 (Key Rotation)",
+                "enabled": true,
+                "level": "warning"
+            }
+        ],
+        "storageaccount-account-allowing-clear-text.json": [
+            {
+                "comment": "Recommendation 9.2.3",
+                "enabled": true,
+                "level": "danger",
+                "scored": true
+            }
+        ],
+        "storageaccount-encrypted-not-customer-managed.json": [
+            {
+                "comment": "Recommendation 9.2 (CMK Encryption)",
+                "enabled": true,
+                "level": "warning",
+                "scored": true
+            }
+        ],
+        "storageaccount-public-blob-container.json": [
+            {
+                "comment": "Recommendation 9.2.5",
+                "enabled": true,
+                "level": "danger",
+                "scored": true
+            }
+        ],
+        "storageaccount-public-traffic-allowed.json": [
+            {
+                "comment": "Recommendation 9.2.1.1",
+                "enabled": true,
+                "level": "danger",
+                "scored": true
+            }
+        ],
+        "storageaccount-soft-delete-enabled.json": [
+            {
+                "comment": "Recommendation 9.1.1",
+                "enabled": true,
+                "level": "warning",
+                "scored": true
+            }
+        ],
+        "virtual-machines-disk-encryption.json": [
+            {
+                "comment": "Virtual Machines Disk Encryption",
+                "enabled": true,
+                "level": "danger",
+                "scored": true
+            }
+        ],
+        "virtual-machines-managed-disks.json": [
+            {
+                "comment": "Virtual Machines Managed Disks",
+                "enabled": true,
+                "level": "warning",
+                "scored": true
+            }
+        ]
+    }
+}

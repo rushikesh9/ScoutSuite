@@ -26,8 +26,10 @@ from .scout_runner import (
     run_scan_task, cancel_scan, register_websocket,
     unregister_websocket, active_processes
 )
+from .gcp_auth import router as gcp_auth_router, get_completed_gcp_session
 
 app = FastAPI(title="ScoutSuite GUI Server", version="1.0.0")
+app.include_router(gcp_auth_router)
 
 # Enable CORS for React development server
 app.add_middleware(
@@ -72,6 +74,12 @@ async def get_credentials_list(provider: Optional[str] = None, current_user: dic
 
 @app.post("/api/credentials")
 async def create_new_credential(cred: CredentialCreate, current_user: dict = Depends(get_current_user)):
+    if cred.oauth_session_id:
+        sess = get_completed_gcp_session(cred.oauth_session_id, current_user["id"])
+        cred.raw_file_content = json.dumps(sess["authorized_user_json"], indent=2)
+        cred.file_name = "gcp_authorized_user.json"
+        if sess.get("email") and "email" not in cred.data:
+            cred.data["email"] = sess["email"]
     cred_id = save_credential(cred)
     return {"id": cred_id, "message": "Credential saved successfully"}
 
@@ -125,7 +133,20 @@ async def list_scans(current_user: dict = Depends(get_current_user)):
 async def start_scan(request: ScanCreateRequest, current_user: dict = Depends(get_current_user)):
     scan_id = str(uuid.uuid4())
     start_time = datetime.utcnow().isoformat()
-    
+
+    scan_payload = request.dict()
+    stored_payload = request.dict()
+
+    # Resolve server-side Google OAuth / gcloud session without storing secret tokens in scans table
+    if scan_payload.get("inline_credentials") and scan_payload["inline_credentials"].get("oauth_session_id"):
+        session_id = scan_payload["inline_credentials"]["oauth_session_id"]
+        sess = get_completed_gcp_session(session_id, current_user["id"])
+        scan_payload["inline_credentials"]["authorized_user_json"] = sess["authorized_user_json"]
+        if sess.get("email"):
+            scan_payload["inline_credentials"]["email"] = sess["email"]
+            stored_payload["inline_credentials"]["email"] = sess["email"]
+        stored_payload["inline_credentials"].pop("oauth_session_id", None)
+
     conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute("""
@@ -137,13 +158,13 @@ async def start_scan(request: ScanCreateRequest, current_user: dict = Depends(ge
         request.credential_id,
         "queued",
         start_time,
-        json.dumps(request.dict())
+        json.dumps(stored_payload)
     ))
     conn.commit()
     conn.close()
 
     # Launch background scan worker
-    asyncio.create_task(run_scan_task(scan_id, request.dict()))
+    asyncio.create_task(run_scan_task(scan_id, scan_payload))
     return {"scan_id": scan_id, "status": "queued", "message": "Scan started"}
 
 
@@ -254,6 +275,66 @@ async def get_dashboard_stats(current_user: dict = Depends(get_current_user)):
         "provider_counts": provider_counts,
         "recent_scans": recent
     }
+
+
+# ---------------- Rulesets Management ----------------
+
+@app.get("/api/rulesets")
+async def list_rulesets(provider: Optional[str] = None, current_user: dict = Depends(get_current_user)):
+    providers_dir = BASE_DIR / "ScoutSuite" / "providers"
+    results = {}
+
+    target_providers = [provider] if provider else [
+        d.name for d in providers_dir.iterdir() if d.is_dir()
+    ]
+
+    for prov in target_providers:
+        rulesets_dir = providers_dir / prov / "rules" / "rulesets"
+        if not rulesets_dir.is_dir():
+            continue
+        prov_rulesets = []
+        for file in sorted(rulesets_dir.glob("*.json")):
+            about = ""
+            rule_count = 0
+            try:
+                with open(file, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                    about = data.get("about", "")
+                    rule_count = len(data.get("rules", {}))
+            except Exception:
+                pass
+
+            stem = file.stem
+            name = stem
+            if stem == "default":
+                name = "Default Security Audit"
+            elif stem == "cis":
+                name = "CIS Benchmark (Latest)"
+            elif stem.startswith("cis-"):
+                v = stem.replace("cis-", "v")
+                name = f"CIS Benchmark ({v})"
+            elif stem == "detailed":
+                name = "Detailed / All Findings"
+            elif stem == "filters":
+                name = "Filters Ruleset"
+            elif stem == "asa-1.0.0":
+                name = "App Defense Alliance Profile (v1.0.0)"
+            elif stem in ["aks", "eks", "gke"]:
+                name = f"{stem.upper()} Ruleset"
+
+            prov_rulesets.append({
+                "filename": file.name,
+                "name": name,
+                "about": about,
+                "rules_count": rule_count,
+                "is_cis": "cis" in file.name.lower(),
+                "is_default": file.name == "default.json"
+            })
+        results[prov] = prov_rulesets
+
+    if provider:
+        return results.get(provider, [])
+    return results
 
 
 # ---------------- WebSocket for Live Logs ----------------

@@ -3,6 +3,7 @@ import json
 import os
 import sys
 import logging
+import uuid
 from datetime import datetime
 from typing import Dict, Any, List, Optional
 import shutil
@@ -122,7 +123,21 @@ def build_scout_command(scan_id: str, scan_config: Dict[str, Any]) -> tuple[List
         if not auth_type and "auth_type" in inline:
             auth_type = inline["auth_type"]
 
-    # Handle inline file upload content if present
+    # Handle inline file upload content or OAuth authorized_user JSON if present
+    authorized_user_json = cred_data.get("authorized_user_json")
+    if authorized_user_json and not cred_file:
+        temp_file_path = os.path.join(report_dir, f"gcp_user_creds_{scan_id[:8]}.json")
+        with open(temp_file_path, "w", encoding="utf-8") as tf:
+            if isinstance(authorized_user_json, str):
+                tf.write(authorized_user_json)
+            else:
+                json.dump(authorized_user_json, tf, indent=2)
+        try:
+            os.chmod(temp_file_path, 0o600)
+        except OSError:
+            pass
+        cred_file = temp_file_path
+
     file_content = cred_data.get("raw_file_content") or cred_data.get("service_account_content") or cred_data.get("file_content")
     if file_content and not cred_file:
         ext = ".json"
@@ -206,8 +221,16 @@ def build_scout_command(scan_id: str, scan_config: Dict[str, Any]) -> tuple[List
                 cmd.extend(["--subscriptions"] + subs)
 
     elif provider == "gcp":
-        if auth_type == "user_account":
-            cmd.append("--user-account")
+        if auth_type in ("user_account_oauth", "user_account_gcloud", "user_account_browser"):
+            if cred_file:
+                cmd.extend(["--user-account", "--user-credentials-file", cred_file])
+            else:
+                cmd.append("--user-account-browser")
+        elif auth_type == "user_account":
+            if cred_file:
+                cmd.extend(["--user-account", "--user-credentials-file", cred_file])
+            else:
+                cmd.append("--user-account")
         elif cred_file:
             cmd.extend(["--service-account", cred_file])
         elif cred_data.get("service_account_file"):
@@ -337,7 +360,18 @@ async def run_scan_task(scan_id: str, scan_config: Dict[str, Any]):
                 break
             text = line.decode("utf-8", errors="replace").rstrip()
             if text:
-                level = "ERROR" if "Exception" in text or "error" in text.lower() else "INFO"
+                level = "INFO"
+                if " scout[" in text:
+                    if " ERROR " in text or " CRITICAL " in text:
+                        level = "ERROR"
+                    elif " WARNING " in text:
+                        level = "WARNING"
+                    elif " DEBUG " in text:
+                        level = "DEBUG"
+                    else:
+                        level = "INFO"
+                elif "exception" in text.lower() or "traceback" in text.lower() or "error:" in text.lower():
+                    level = "ERROR"
                 save_log_to_db(scan_id, text, level)
                 await broadcast_log(scan_id, {
                     "type": "log",

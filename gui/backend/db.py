@@ -72,6 +72,15 @@ def init_db():
     );
     """)
 
+    # Settings Table (for GUI-level config such as default Google OAuth client)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    );
+    """)
+
     # Default admin user if none exists
     cursor.execute("SELECT id FROM users WHERE username = ?", (DEFAULT_ADMIN_USERNAME,))
     if not cursor.fetchone():

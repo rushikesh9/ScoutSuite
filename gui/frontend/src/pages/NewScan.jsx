@@ -4,7 +4,9 @@ import {
   PlayCircle, Shield, KeyRound, Sliders, ChevronRight,
   Upload, CheckCircle, AlertCircle, FileCode, Check
 } from 'lucide-react';
-import { scansApi, credentialsApi } from '../api';
+import { scansApi, credentialsApi, rulesetsApi } from '../api';
+import GoogleAccountSignIn from '../components/GoogleAccountSignIn';
+import GCPScopeSelector from '../components/GCPScopeSelector';
 
 const providers = [
   { id: 'aws', name: 'Amazon Web Services', tag: 'AWS', color: 'border-amber-500/50 hover:border-amber-400 bg-amber-500/5' },
@@ -42,12 +44,14 @@ export default function NewScan() {
   const [azureAuthFileContent, setAzureAuthFileContent] = useState('');
 
   // GCP Inline Auth
-  const [gcpAuthType, setGcpAuthType] = useState('service_account'); // 'service_account' or 'user_account'
+  const [gcpAuthType, setGcpAuthType] = useState('user_account_oauth'); // 'user_account_oauth', 'user_account_gcloud', 'service_account', 'user_account'
   const [gcpProjectId, setGcpProjectId] = useState('');
   const [gcpFolderId, setGcpFolderId] = useState('');
   const [gcpOrgId, setGcpOrgId] = useState('');
   const [gcpAllProjects, setGcpAllProjects] = useState(false);
   const [gcpSaJson, setGcpSaJson] = useState('');
+  const [gcpOauthSessionId, setGcpOauthSessionId] = useState('');
+  const [gcpUserEmail, setGcpUserEmail] = useState('');
 
   // Kubernetes Inline Auth
   const [k8sAuthType, setK8sAuthType] = useState('config_file'); // 'config_file' or 'default'
@@ -81,13 +85,67 @@ export default function NewScan() {
   const [regions, setRegions] = useState('');
   const [maxWorkers, setMaxWorkers] = useState(10);
   const [ruleset, setRuleset] = useState('default.json');
+  const [availableRulesets, setAvailableRulesets] = useState([]);
+  const [rulesetsLoading, setRulesetsLoading] = useState(false);
+  const [isCisAudit, setIsCisAudit] = useState(false);
+  const [isCustomRuleset, setIsCustomRuleset] = useState(false);
   
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     loadSavedCredentials(selectedProvider);
+    loadRulesets(selectedProvider);
   }, [selectedProvider]);
+
+  const loadRulesets = async (provider) => {
+    setRulesetsLoading(true);
+    try {
+      const list = await rulesetsApi.list(provider);
+      setAvailableRulesets(list || []);
+      setRuleset('default.json');
+      setIsCisAudit(false);
+      setIsCustomRuleset(false);
+    } catch (err) {
+      console.error('Failed to load rulesets:', err);
+      // Fallback in case backend API is not yet reachable
+      setAvailableRulesets([
+        { filename: 'default.json', name: 'Default Security Audit', about: 'Standard full cloud audit ruleset.', is_cis: false, is_default: true },
+        { filename: 'cis.json', name: 'CIS Benchmark (Latest)', about: 'Latest CIS Foundations Benchmark ruleset.', is_cis: true, is_default: false },
+      ]);
+    } finally {
+      setRulesetsLoading(false);
+    }
+  };
+
+  const handleCisCheckboxToggle = (checked) => {
+    setIsCisAudit(checked);
+    setIsCustomRuleset(false);
+    if (checked) {
+      // Find latest CIS ruleset, prioritize cis-*.json or cis.json
+      const cisOption = availableRulesets.find(r => r.filename === 'cis.json') ||
+                        availableRulesets.find(r => r.filename.startsWith('cis-'));
+      if (cisOption) {
+        setRuleset(cisOption.filename);
+      } else {
+        setRuleset('cis.json');
+      }
+    } else {
+      setRuleset('default.json');
+    }
+  };
+
+  const handleRulesetDropdownChange = (value) => {
+    if (value === '__custom__') {
+      setIsCustomRuleset(true);
+      setRuleset('');
+      setIsCisAudit(false);
+    } else {
+      setIsCustomRuleset(false);
+      setRuleset(value);
+      setIsCisAudit(value.toLowerCase().includes('cis'));
+    }
+  };
 
   const loadSavedCredentials = async (provider) => {
     try {
@@ -147,13 +205,22 @@ export default function NewScan() {
             raw_file_content: azureAuthFileContent || undefined,
           };
         } else if (selectedProvider === 'gcp') {
+          if ((gcpAuthType === 'user_account_oauth' || gcpAuthType === 'user_account_gcloud') && !gcpOauthSessionId) {
+            setError('Please sign in with your Google Account before starting the scan.');
+            setLoading(false);
+            return;
+          }
           effectiveAuthType = gcpAuthType;
           inlineCredentials = {
+            email: gcpUserEmail || undefined,
             project_id: gcpProjectId || undefined,
             folder_id: gcpFolderId || undefined,
             organization_id: gcpOrgId || undefined,
             all_projects: gcpAllProjects || undefined,
-            service_account_content: gcpSaJson || undefined,
+            service_account_content: gcpAuthType === 'service_account' ? (gcpSaJson || undefined) : undefined,
+            oauth_session_id: (gcpAuthType === 'user_account_oauth' || gcpAuthType === 'user_account_gcloud')
+              ? gcpOauthSessionId
+              : undefined,
           };
         } else if (selectedProvider === 'kubernetes') {
           effectiveAuthType = k8sAuthType;
@@ -590,27 +657,38 @@ export default function NewScan() {
               {/* GCP Form */}
               {selectedProvider === 'gcp' && (
                 <div className="space-y-4">
-                  <div className="flex gap-4">
-                    <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                      <input
-                        type="radio"
-                        name="gcp_auth"
-                        checked={gcpAuthType === 'service_account'}
-                        onChange={() => setGcpAuthType('service_account')}
-                        className="accent-brand-500"
-                      />
-                      Service Account Key JSON
-                    </label>
-                    <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                      <input
-                        type="radio"
-                        name="gcp_auth"
-                        checked={gcpAuthType === 'user_account'}
-                        onChange={() => setGcpAuthType('user_account')}
-                        className="accent-brand-500"
-                      />
-                      User Account (gcloud credentials)
-                    </label>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-2">GCP Authentication Method</label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {[
+                        { id: 'user_account_oauth', label: 'Google Account (OAuth 2.0 Sign-In)' },
+                        { id: 'user_account_gcloud', label: 'Google Account (gcloud Interactive)' },
+                        { id: 'service_account', label: 'Service Account Key JSON' },
+                        { id: 'user_account', label: 'Existing Environment gcloud ADC' },
+                      ].map((m) => (
+                        <label
+                          key={m.id}
+                          className={`p-3 rounded-xl border cursor-pointer text-xs flex items-center justify-between transition ${
+                            gcpAuthType === m.id
+                              ? 'border-brand-500 bg-brand-500/10 text-white font-semibold'
+                              : 'border-dark-border bg-dark-bg/60 text-slate-400 hover:text-white'
+                          }`}
+                        >
+                          <span>{m.label}</span>
+                          <input
+                            type="radio"
+                            name="gcp_auth"
+                            checked={gcpAuthType === m.id}
+                            onChange={() => {
+                              setGcpAuthType(m.id);
+                              setGcpOauthSessionId('');
+                              setGcpUserEmail('');
+                            }}
+                            className="accent-brand-500"
+                          />
+                        </label>
+                      ))}
+                    </div>
                   </div>
 
                   {gcpAuthType === 'service_account' && (
@@ -626,37 +704,34 @@ export default function NewScan() {
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs text-slate-400 mb-1">GCP Project ID (Optional)</label>
-                      <input
-                        type="text"
-                        value={gcpProjectId}
-                        onChange={(e) => setGcpProjectId(e.target.value)}
-                        placeholder="my-gcp-project-123"
-                        className="w-full bg-dark-bg border border-dark-border rounded-xl px-3.5 py-2 text-sm text-white focus:border-brand-500 focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs text-slate-400 mb-1">Folder ID (Optional)</label>
-                      <input
-                        type="text"
-                        value={gcpFolderId}
-                        onChange={(e) => setGcpFolderId(e.target.value)}
-                        placeholder="123456789012"
-                        className="w-full bg-dark-bg border border-dark-border rounded-xl px-3.5 py-2 text-sm text-white focus:border-brand-500 focus:outline-none"
-                      />
-                    </div>
-                  </div>
-                  <label className="flex items-center gap-2 text-xs text-slate-400 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={gcpAllProjects}
-                      onChange={(e) => setGcpAllProjects(e.target.checked)}
-                      className="accent-brand-500"
+                  {(gcpAuthType === 'user_account_oauth' || gcpAuthType === 'user_account_gcloud' || gcpAuthType === 'user_account') && (
+                    <GoogleAccountSignIn
+                      mode={gcpAuthType}
+                      sessionId={gcpOauthSessionId}
+                      email={gcpUserEmail}
+                      onAuthenticated={({ sessionId, email }) => {
+                        setGcpOauthSessionId(sessionId);
+                        setGcpUserEmail(email || '');
+                      }}
+                      onReset={() => {
+                        setGcpOauthSessionId('');
+                        setGcpUserEmail('');
+                      }}
                     />
-                    <span>Scan All Accessible GCP Projects</span>
-                  </label>
+                  )}
+
+                  <GCPScopeSelector
+                    sessionId={gcpOauthSessionId}
+                    useEnvAdc={gcpAuthType === 'user_account'}
+                    projectId={gcpProjectId}
+                    setProjectId={setGcpProjectId}
+                    folderId={gcpFolderId}
+                    setFolderId={setGcpFolderId}
+                    organizationId={gcpOrgId}
+                    setOrganizationId={setGcpOrgId}
+                    allProjects={gcpAllProjects}
+                    setAllProjects={setGcpAllProjects}
+                  />
                 </div>
               )}
 
@@ -1013,10 +1088,28 @@ export default function NewScan() {
         </div>
 
         {/* Step 3: Scan Options */}
-        <div className="bg-dark-card border border-dark-border p-6 rounded-2xl space-y-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-white">
-            <span className="w-6 h-6 rounded-full bg-brand-500/20 text-brand-500 flex items-center justify-center text-xs font-bold">3</span>
-            <span>Audit Scope & Rulesets</span>
+        <div className="bg-dark-card border border-dark-border p-6 rounded-2xl space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-sm font-semibold text-white">
+              <span className="w-6 h-6 rounded-full bg-brand-500/20 text-brand-500 flex items-center justify-center text-xs font-bold">3</span>
+              <span>Audit Scope & Ruleset</span>
+            </div>
+
+            {/* Quick CIS Benchmark Checkbox */}
+            <label className="inline-flex items-center gap-2 cursor-pointer bg-dark-bg border border-dark-border px-3.5 py-1.5 rounded-xl hover:border-brand-500/50 transition-colors select-none">
+              <input
+                type="checkbox"
+                checked={isCisAudit}
+                onChange={(e) => handleCisCheckboxToggle(e.target.checked)}
+                className="w-4 h-4 rounded text-brand-500 focus:ring-brand-500 bg-dark-card border-dark-border cursor-pointer"
+              />
+              <span className="text-xs font-medium text-slate-300">
+                Run CIS Benchmark Audit
+              </span>
+              <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-brand-500/15 text-brand-400 border border-brand-500/20">
+                CIS
+              </span>
+            </label>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1040,16 +1133,60 @@ export default function NewScan() {
                 className="w-full bg-dark-bg border border-dark-border rounded-xl px-3.5 py-2 text-sm text-white focus:border-brand-500 focus:outline-none"
               />
             </div>
+
+            {/* Ruleset Selection Dropdown */}
             <div>
-              <label className="block text-xs text-slate-400 mb-1">Ruleset</label>
-              <input
-                type="text"
-                value={ruleset}
-                onChange={(e) => setRuleset(e.target.value)}
-                placeholder="default.json"
-                className="w-full bg-dark-bg border border-dark-border rounded-xl px-3.5 py-2 text-sm text-white focus:border-brand-500 focus:outline-none font-mono text-xs"
-              />
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs text-slate-400">Ruleset Profile</label>
+                {(() => {
+                  const currentObj = availableRulesets.find(r => r.filename === ruleset);
+                  return currentObj && currentObj.rules_count > 0 ? (
+                    <span className="text-[11px] text-slate-500 font-mono">
+                      {currentObj.rules_count} rules
+                    </span>
+                  ) : null;
+                })()}
+              </div>
+              <select
+                value={isCustomRuleset ? '__custom__' : ruleset}
+                onChange={(e) => handleRulesetDropdownChange(e.target.value)}
+                disabled={rulesetsLoading}
+                className="w-full bg-dark-bg border border-dark-border rounded-xl px-3.5 py-2 text-sm text-white focus:border-brand-500 focus:outline-none cursor-pointer"
+              >
+                {availableRulesets.map((r) => (
+                  <option key={r.filename} value={r.filename}>
+                    {r.name} ({r.filename})
+                  </option>
+                ))}
+                <option value="__custom__">Custom Ruleset File / Path...</option>
+              </select>
+
+              {/* Custom ruleset input when __custom__ is selected */}
+              {isCustomRuleset && (
+                <div className="mt-2">
+                  <input
+                    type="text"
+                    value={ruleset}
+                    onChange={(e) => setRuleset(e.target.value)}
+                    placeholder="e.g. my-custom-ruleset.json or /path/to/ruleset.json"
+                    className="w-full bg-dark-bg border border-brand-500/50 rounded-xl px-3.5 py-1.5 text-xs text-white focus:border-brand-500 focus:outline-none font-mono"
+                    autoFocus
+                  />
+                  <p className="text-[11px] text-slate-500 mt-1">Specify custom JSON ruleset filename or path.</p>
+                </div>
+              )}
+
+              {/* Ruleset description preview */}
+              {(() => {
+                const currentObj = availableRulesets.find(r => r.filename === ruleset);
+                return !isCustomRuleset && currentObj?.about ? (
+                  <p className="text-[11px] text-slate-400 mt-2 line-clamp-2 leading-relaxed bg-dark-bg/60 px-3 py-2 rounded-xl border border-dark-border/40">
+                    {currentObj.about}
+                  </p>
+                ) : null;
+              })()}
             </div>
+
             <div>
               <label className="block text-xs text-slate-400 mb-1">Parallel Max Workers</label>
               <input

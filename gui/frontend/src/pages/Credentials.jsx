@@ -4,6 +4,8 @@ import {
   Upload, Check, AlertCircle, FileText, Lock, Filter
 } from 'lucide-react';
 import { credentialsApi } from '../api';
+import GoogleAccountSignIn from '../components/GoogleAccountSignIn';
+import GCPScopeSelector from '../components/GCPScopeSelector';
 
 const PROVIDER_AUTH_MODES = {
   aws: [
@@ -19,8 +21,10 @@ const PROVIDER_AUTH_MODES = {
     { id: 'msi', label: 'Managed Service Identity (MSI)' },
   ],
   gcp: [
+    { id: 'user_account_oauth', label: 'Google Account (OAuth 2.0 Sign-In)' },
+    { id: 'user_account_gcloud', label: 'Google Account (gcloud Interactive Sign-In)' },
     { id: 'service_account', label: 'Service Account (JSON Key File)' },
-    { id: 'user_account', label: 'User Account (gcloud credentials)' },
+    { id: 'user_account', label: 'User Account (Existing gcloud ADC)' },
   ],
   kubernetes: [
     { id: 'config_file', label: 'Kubeconfig File Upload' },
@@ -73,6 +77,8 @@ export default function Credentials() {
   const [gcpFolderId, setGcpFolderId] = useState('');
   const [gcpOrgId, setGcpOrgId] = useState('');
   const [gcpAllProjects, setGcpAllProjects] = useState(false);
+  const [gcpOauthSessionId, setGcpOauthSessionId] = useState('');
+  const [gcpUserEmail, setGcpUserEmail] = useState('');
 
   // Kubernetes Fields
   const [k8sContext, setK8sContext] = useState('');
@@ -118,6 +124,8 @@ export default function Credentials() {
 
   const handleProviderChange = (newProvider) => {
     setProvider(newProvider);
+    setGcpOauthSessionId('');
+    setGcpUserEmail('');
     const availableAuth = PROVIDER_AUTH_MODES[newProvider] || [];
     if (availableAuth.length > 0) {
       setAuthType(availableAuth[0].id);
@@ -154,6 +162,8 @@ export default function Credentials() {
     setGcpFolderId('');
     setGcpOrgId('');
     setGcpAllProjects(false);
+    setGcpOauthSessionId('');
+    setGcpUserEmail('');
     setK8sContext('');
     setK8sClusterProvider('');
     setK8sSubscriptionId('');
@@ -200,7 +210,12 @@ export default function Credentials() {
         all_subscriptions: azureAllSubscriptions || undefined,
       };
     } else if (provider === 'gcp') {
+      if ((authType === 'user_account_oauth' || authType === 'user_account_gcloud') && !gcpOauthSessionId) {
+        setError('Please sign in with your Google Account before saving this credential profile.');
+        return;
+      }
       credData = {
+        email: gcpUserEmail || undefined,
         project_id: gcpProjectId || undefined,
         folder_id: gcpFolderId || undefined,
         organization_id: gcpOrgId || undefined,
@@ -247,6 +262,9 @@ export default function Credentials() {
       data: credData,
       raw_file_content: uploadedFileContent || undefined,
       file_name: uploadedFileName || undefined,
+      oauth_session_id: provider === 'gcp' && (authType === 'user_account_oauth' || authType === 'user_account_gcloud')
+        ? gcpOauthSessionId
+        : undefined,
     };
 
     try {
@@ -416,7 +434,11 @@ export default function Credentials() {
                   <label className="block text-slate-300 font-semibold mb-1">Authentication Method</label>
                   <select
                     value={authType}
-                    onChange={(e) => setAuthType(e.target.value)}
+                    onChange={(e) => {
+                      setAuthType(e.target.value);
+                      setGcpOauthSessionId('');
+                      setGcpUserEmail('');
+                    }}
                     className="w-full bg-dark-bg border border-dark-border rounded-xl px-3 py-2 text-sm text-white focus:border-brand-500 focus:outline-none"
                   >
                     {availableAuthModes.map((m) => (
@@ -636,51 +658,37 @@ export default function Credentials() {
                     </div>
                   )}
 
-                  {authType === 'user_account' && (
-                    <p className="text-xs text-slate-400 bg-dark-bg/60 p-3 rounded-xl border border-dark-border">
-                      Uses gcloud user authentication credentials in the environment.
-                    </p>
+                  {(authType === 'user_account_oauth' || authType === 'user_account_gcloud' || authType === 'user_account') && (
+                    <GoogleAccountSignIn
+                      mode={authType}
+                      sessionId={gcpOauthSessionId}
+                      email={gcpUserEmail}
+                      onAuthenticated={({ sessionId, email }) => {
+                        setGcpOauthSessionId(sessionId);
+                        setGcpUserEmail(email || '');
+                        if (!name && email) {
+                          setName(`GCP (${email})`);
+                        }
+                      }}
+                      onReset={() => {
+                        setGcpOauthSessionId('');
+                        setGcpUserEmail('');
+                      }}
+                    />
                   )}
 
-                  <div>
-                    <label className="block text-slate-400 mb-1">GCP Project ID (Optional)</label>
-                    <input
-                      type="text"
-                      value={gcpProjectId}
-                      onChange={(e) => setGcpProjectId(e.target.value)}
-                      placeholder="my-gcp-project-123"
-                      className="w-full bg-dark-bg border border-dark-border rounded-xl px-3 py-2 text-sm text-white focus:border-brand-500 focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-slate-400 mb-1">Folder ID (Optional)</label>
-                    <input
-                      type="text"
-                      value={gcpFolderId}
-                      onChange={(e) => setGcpFolderId(e.target.value)}
-                      placeholder="123456789012"
-                      className="w-full bg-dark-bg border border-dark-border rounded-xl px-3 py-2 text-sm text-white focus:border-brand-500 focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-slate-400 mb-1">Organization ID (Optional)</label>
-                    <input
-                      type="text"
-                      value={gcpOrgId}
-                      onChange={(e) => setGcpOrgId(e.target.value)}
-                      placeholder="123456789012"
-                      className="w-full bg-dark-bg border border-dark-border rounded-xl px-3 py-2 text-sm text-white focus:border-brand-500 focus:outline-none"
-                    />
-                  </div>
-                  <label className="flex items-center gap-2 mt-2 text-slate-400 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={gcpAllProjects}
-                      onChange={(e) => setGcpAllProjects(e.target.checked)}
-                      className="accent-brand-500"
-                    />
-                    <span>Scan All Accessible Projects</span>
-                  </label>
+                  <GCPScopeSelector
+                    sessionId={gcpOauthSessionId}
+                    useEnvAdc={authType === 'user_account'}
+                    projectId={gcpProjectId}
+                    setProjectId={setGcpProjectId}
+                    folderId={gcpFolderId}
+                    setFolderId={setGcpFolderId}
+                    organizationId={gcpOrgId}
+                    setOrganizationId={setGcpOrgId}
+                    allProjects={gcpAllProjects}
+                    setAllProjects={setGcpAllProjects}
+                  />
                 </div>
               )}
 
