@@ -5,7 +5,7 @@
     "compliance": [
         {
             "name": "CIS Microsoft Azure Foundations",
-            "reference": "8.3.11",
+            "reference": "8.3.10",
             "version": "7.0.0"
         }
     ],
