@@ -101,6 +101,14 @@ export const dashboardApi = {
   },
 };
 
+export const rulesetsApi = {
+  list: async (provider) => {
+    const params = provider ? { provider } : {};
+    const res = await apiClient.get('/rulesets', { params });
+    return res.data;
+  },
+};
+
 export const gcpAuthApi = {
   getOAuthConfig: async () => {
     const res = await apiClient.get('/gcp/oauth/config');

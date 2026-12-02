@@ -277,6 +277,66 @@ async def get_dashboard_stats(current_user: dict = Depends(get_current_user)):
     }
 
 
+# ---------------- Rulesets Management ----------------
+
+@app.get("/api/rulesets")
+async def list_rulesets(provider: Optional[str] = None, current_user: dict = Depends(get_current_user)):
+    providers_dir = BASE_DIR / "ScoutSuite" / "providers"
+    results = {}
+
+    target_providers = [provider] if provider else [
+        d.name for d in providers_dir.iterdir() if d.is_dir()
+    ]
+
+    for prov in target_providers:
+        rulesets_dir = providers_dir / prov / "rules" / "rulesets"
+        if not rulesets_dir.is_dir():
+            continue
+        prov_rulesets = []
+        for file in sorted(rulesets_dir.glob("*.json")):
+            about = ""
+            rule_count = 0
+            try:
+                with open(file, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                    about = data.get("about", "")
+                    rule_count = len(data.get("rules", {}))
+            except Exception:
+                pass
+
+            stem = file.stem
+            name = stem
+            if stem == "default":
+                name = "Default Security Audit"
+            elif stem == "cis":
+                name = "CIS Benchmark (Latest)"
+            elif stem.startswith("cis-"):
+                v = stem.replace("cis-", "v")
+                name = f"CIS Benchmark ({v})"
+            elif stem == "detailed":
+                name = "Detailed / All Findings"
+            elif stem == "filters":
+                name = "Filters Ruleset"
+            elif stem == "asa-1.0.0":
+                name = "App Defense Alliance Profile (v1.0.0)"
+            elif stem in ["aks", "eks", "gke"]:
+                name = f"{stem.upper()} Ruleset"
+
+            prov_rulesets.append({
+                "filename": file.name,
+                "name": name,
+                "about": about,
+                "rules_count": rule_count,
+                "is_cis": "cis" in file.name.lower(),
+                "is_default": file.name == "default.json"
+            })
+        results[prov] = prov_rulesets
+
+    if provider:
+        return results.get(provider, [])
+    return results
+
+
 # ---------------- WebSocket for Live Logs ----------------
 
 @app.websocket("/ws/scans/{scan_id}/logs")

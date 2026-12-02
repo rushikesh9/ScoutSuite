@@ -360,7 +360,18 @@ async def run_scan_task(scan_id: str, scan_config: Dict[str, Any]):
                 break
             text = line.decode("utf-8", errors="replace").rstrip()
             if text:
-                level = "ERROR" if "Exception" in text or "error" in text.lower() else "INFO"
+                level = "INFO"
+                if " scout[" in text:
+                    if " ERROR " in text or " CRITICAL " in text:
+                        level = "ERROR"
+                    elif " WARNING " in text:
+                        level = "WARNING"
+                    elif " DEBUG " in text:
+                        level = "DEBUG"
+                    else:
+                        level = "INFO"
+                elif "exception" in text.lower() or "traceback" in text.lower() or "error:" in text.lower():
+                    level = "ERROR"
                 save_log_to_db(scan_id, text, level)
                 await broadcast_log(scan_id, {
                     "type": "log",

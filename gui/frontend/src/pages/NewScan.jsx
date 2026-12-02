@@ -4,7 +4,7 @@ import {
   PlayCircle, Shield, KeyRound, Sliders, ChevronRight,
   Upload, CheckCircle, AlertCircle, FileCode, Check
 } from 'lucide-react';
-import { scansApi, credentialsApi } from '../api';
+import { scansApi, credentialsApi, rulesetsApi } from '../api';
 import GoogleAccountSignIn from '../components/GoogleAccountSignIn';
 import GCPScopeSelector from '../components/GCPScopeSelector';
 
@@ -85,13 +85,67 @@ export default function NewScan() {
   const [regions, setRegions] = useState('');
   const [maxWorkers, setMaxWorkers] = useState(10);
   const [ruleset, setRuleset] = useState('default.json');
+  const [availableRulesets, setAvailableRulesets] = useState([]);
+  const [rulesetsLoading, setRulesetsLoading] = useState(false);
+  const [isCisAudit, setIsCisAudit] = useState(false);
+  const [isCustomRuleset, setIsCustomRuleset] = useState(false);
   
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     loadSavedCredentials(selectedProvider);
+    loadRulesets(selectedProvider);
   }, [selectedProvider]);
+
+  const loadRulesets = async (provider) => {
+    setRulesetsLoading(true);
+    try {
+      const list = await rulesetsApi.list(provider);
+      setAvailableRulesets(list || []);
+      setRuleset('default.json');
+      setIsCisAudit(false);
+      setIsCustomRuleset(false);
+    } catch (err) {
+      console.error('Failed to load rulesets:', err);
+      // Fallback in case backend API is not yet reachable
+      setAvailableRulesets([
+        { filename: 'default.json', name: 'Default Security Audit', about: 'Standard full cloud audit ruleset.', is_cis: false, is_default: true },
+        { filename: 'cis.json', name: 'CIS Benchmark (Latest)', about: 'Latest CIS Foundations Benchmark ruleset.', is_cis: true, is_default: false },
+      ]);
+    } finally {
+      setRulesetsLoading(false);
+    }
+  };
+
+  const handleCisCheckboxToggle = (checked) => {
+    setIsCisAudit(checked);
+    setIsCustomRuleset(false);
+    if (checked) {
+      // Find latest CIS ruleset, prioritize cis-*.json or cis.json
+      const cisOption = availableRulesets.find(r => r.filename === 'cis.json') ||
+                        availableRulesets.find(r => r.filename.startsWith('cis-'));
+      if (cisOption) {
+        setRuleset(cisOption.filename);
+      } else {
+        setRuleset('cis.json');
+      }
+    } else {
+      setRuleset('default.json');
+    }
+  };
+
+  const handleRulesetDropdownChange = (value) => {
+    if (value === '__custom__') {
+      setIsCustomRuleset(true);
+      setRuleset('');
+      setIsCisAudit(false);
+    } else {
+      setIsCustomRuleset(false);
+      setRuleset(value);
+      setIsCisAudit(value.toLowerCase().includes('cis'));
+    }
+  };
 
   const loadSavedCredentials = async (provider) => {
     try {
@@ -1034,10 +1088,28 @@ export default function NewScan() {
         </div>
 
         {/* Step 3: Scan Options */}
-        <div className="bg-dark-card border border-dark-border p-6 rounded-2xl space-y-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-white">
-            <span className="w-6 h-6 rounded-full bg-brand-500/20 text-brand-500 flex items-center justify-center text-xs font-bold">3</span>
-            <span>Audit Scope & Rulesets</span>
+        <div className="bg-dark-card border border-dark-border p-6 rounded-2xl space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-sm font-semibold text-white">
+              <span className="w-6 h-6 rounded-full bg-brand-500/20 text-brand-500 flex items-center justify-center text-xs font-bold">3</span>
+              <span>Audit Scope & Ruleset</span>
+            </div>
+
+            {/* Quick CIS Benchmark Checkbox */}
+            <label className="inline-flex items-center gap-2 cursor-pointer bg-dark-bg border border-dark-border px-3.5 py-1.5 rounded-xl hover:border-brand-500/50 transition-colors select-none">
+              <input
+                type="checkbox"
+                checked={isCisAudit}
+                onChange={(e) => handleCisCheckboxToggle(e.target.checked)}
+                className="w-4 h-4 rounded text-brand-500 focus:ring-brand-500 bg-dark-card border-dark-border cursor-pointer"
+              />
+              <span className="text-xs font-medium text-slate-300">
+                Run CIS Benchmark Audit
+              </span>
+              <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-brand-500/15 text-brand-400 border border-brand-500/20">
+                CIS
+              </span>
+            </label>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1061,16 +1133,60 @@ export default function NewScan() {
                 className="w-full bg-dark-bg border border-dark-border rounded-xl px-3.5 py-2 text-sm text-white focus:border-brand-500 focus:outline-none"
               />
             </div>
+
+            {/* Ruleset Selection Dropdown */}
             <div>
-              <label className="block text-xs text-slate-400 mb-1">Ruleset</label>
-              <input
-                type="text"
-                value={ruleset}
-                onChange={(e) => setRuleset(e.target.value)}
-                placeholder="default.json"
-                className="w-full bg-dark-bg border border-dark-border rounded-xl px-3.5 py-2 text-sm text-white focus:border-brand-500 focus:outline-none font-mono text-xs"
-              />
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs text-slate-400">Ruleset Profile</label>
+                {(() => {
+                  const currentObj = availableRulesets.find(r => r.filename === ruleset);
+                  return currentObj && currentObj.rules_count > 0 ? (
+                    <span className="text-[11px] text-slate-500 font-mono">
+                      {currentObj.rules_count} rules
+                    </span>
+                  ) : null;
+                })()}
+              </div>
+              <select
+                value={isCustomRuleset ? '__custom__' : ruleset}
+                onChange={(e) => handleRulesetDropdownChange(e.target.value)}
+                disabled={rulesetsLoading}
+                className="w-full bg-dark-bg border border-dark-border rounded-xl px-3.5 py-2 text-sm text-white focus:border-brand-500 focus:outline-none cursor-pointer"
+              >
+                {availableRulesets.map((r) => (
+                  <option key={r.filename} value={r.filename}>
+                    {r.name} ({r.filename})
+                  </option>
+                ))}
+                <option value="__custom__">Custom Ruleset File / Path...</option>
+              </select>
+
+              {/* Custom ruleset input when __custom__ is selected */}
+              {isCustomRuleset && (
+                <div className="mt-2">
+                  <input
+                    type="text"
+                    value={ruleset}
+                    onChange={(e) => setRuleset(e.target.value)}
+                    placeholder="e.g. my-custom-ruleset.json or /path/to/ruleset.json"
+                    className="w-full bg-dark-bg border border-brand-500/50 rounded-xl px-3.5 py-1.5 text-xs text-white focus:border-brand-500 focus:outline-none font-mono"
+                    autoFocus
+                  />
+                  <p className="text-[11px] text-slate-500 mt-1">Specify custom JSON ruleset filename or path.</p>
+                </div>
+              )}
+
+              {/* Ruleset description preview */}
+              {(() => {
+                const currentObj = availableRulesets.find(r => r.filename === ruleset);
+                return !isCustomRuleset && currentObj?.about ? (
+                  <p className="text-[11px] text-slate-400 mt-2 line-clamp-2 leading-relaxed bg-dark-bg/60 px-3 py-2 rounded-xl border border-dark-border/40">
+                    {currentObj.about}
+                  </p>
+                ) : null;
+              })()}
             </div>
+
             <div>
               <label className="block text-xs text-slate-400 mb-1">Parallel Max Workers</label>
               <input
