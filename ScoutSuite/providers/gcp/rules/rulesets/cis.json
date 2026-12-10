@@ -8,7 +8,8 @@
                 ],
                 "comment": "Recommendation 7.1 (allUsers)",
                 "enabled": true,
-                "level": "danger"
+                "level": "danger",
+                "scored": true
             },
             {
                 "args": [
@@ -16,12 +17,13 @@
                 ],
                 "comment": "Recommendation 7.1 (allAuthenticatedUsers)",
                 "enabled": true,
-                "level": "danger"
+                "level": "danger",
+                "scored": true
             }
         ],
         "bigquery-encryption-no-cmk.json": [
             {
-                "comment": "Recommendation 7.2",
+                "comment": "Recommendation 7.3",
                 "enabled": true,
                 "level": "warning",
                 "scored": true
@@ -202,7 +204,8 @@
                 ],
                 "comment": "Recommendation 5.1 (allUsers)",
                 "enabled": true,
-                "level": "danger"
+                "level": "danger",
+                "scored": true
             },
             {
                 "args": [
@@ -210,7 +213,8 @@
                 ],
                 "comment": "Recommendation 5.1 (allAuthenticatedUsers)",
                 "enabled": true,
-                "level": "danger"
+                "level": "danger",
+                "scored": true
             }
         ],
         "cloudstorage-uniform-bucket-level-access-disabled.json": [
@@ -221,9 +225,11 @@
                 "scored": true
             }
         ],
-        "computeengine-firewall-rule-opens-sensitive-port-to-all.json": [
+        "computeengine-firewall-rule-opens-known-port-to-all.json": [
             {
                 "args": [
+                    "SSH",
+                    "tcp",
                     "22"
                 ],
                 "comment": "Recommendation 3.6 (SSH)",
@@ -233,6 +239,8 @@
             },
             {
                 "args": [
+                    "RDP",
+                    "tcp",
                     "3389"
                 ],
                 "comment": "Recommendation 3.7 (RDP)",

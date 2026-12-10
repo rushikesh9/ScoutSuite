@@ -113,6 +113,7 @@ class TestScoutRulesRuleset(unittest.TestCase):
         """
         import json
         import re
+        from ScoutSuite.core.processingengine import ProcessingEngine
         base_dir = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
         providers_dir = os.path.join(base_dir, 'ScoutSuite', 'providers')
 
@@ -152,4 +153,13 @@ class TestScoutRulesRuleset(unittest.TestCase):
                                 len(args_in_finding),
                                 f"Rule {rule_file} in {cis_filename} ({provider}) is missing required arguments: expects {len(args_in_finding)}, got {len(provided_args)}"
                             )
+
+                rs = Ruleset(cloud_provider=provider, filename=cis_filename)
+                pe = ProcessingEngine(rs)
+                keys = [r.key for path_rules in pe.rules.values() for r in path_rules]
+                self.assertEqual(
+                    len(keys),
+                    len(set(keys)),
+                    f"{cis_filename} ({provider}) has duplicate rule keys that overwrite each other"
+                )
 

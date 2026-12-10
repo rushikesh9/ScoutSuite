@@ -37,7 +37,7 @@ A graphical web dashboard and orchestration interface for [ScoutSuite](https://g
 ### 1. First-time Setup in WSL
 Open a terminal in WSL (Ubuntu) and run:
 ```bash
-cd /mnt/d/Rushikesh/ScoutSuite
+cd /path/to/ScoutSuite
 bash gui/setup_wsl.sh
 ```
 This automatically installs Python dependencies, Node.js, and builds the React frontend.

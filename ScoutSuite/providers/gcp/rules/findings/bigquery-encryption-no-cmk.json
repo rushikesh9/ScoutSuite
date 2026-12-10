@@ -4,7 +4,7 @@
     "compliance": [
         {
             "name": "CIS Google Cloud Platform Foundations",
-            "reference": "7.2",
+            "reference": "7.3",
             "version": "5.0.0"
         }
     ],

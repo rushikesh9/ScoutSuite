@@ -541,16 +541,6 @@
                 "enabled": true,
                 "level": "danger",
                 "scored": true
-            },
-            {
-                "args": [
-                    "egress",
-                    "destination"
-                ],
-                "comment": "Recommendation 6.2 (Egress)",
-                "enabled": true,
-                "level": "danger",
-                "scored": true
             }
         ],
         "vpc-routing-tables-with-peering.json": [

@@ -21,11 +21,29 @@
     "dashboard_name": "Instances",
     "path": "cloudsql.projects.id.instances.id",
     "conditions": [
-        "or",
+        "and",
         [
-            "cloudsql.projects.id.instances.id.log_min_error_statement",
-            "empty",
-            ""
+            "cloudsql.projects.id.instances.id.database_version",
+            "match",
+            "POSTGRES.*"
+        ],
+        [
+            "or",
+            [
+                "cloudsql.projects.id.instances.id.log_min_error_statement",
+                "null",
+                ""
+            ],
+            [
+                "cloudsql.projects.id.instances.id.log_min_error_statement",
+                "false",
+                ""
+            ],
+            [
+                "cloudsql.projects.id.instances.id.log_min_error_statement",
+                "empty",
+                ""
+            ]
         ]
     ],
     "id_suffix": "log_min_error_statement"

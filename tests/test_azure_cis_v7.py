@@ -49,15 +49,7 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 CIS_BENCHMARK_PATH = os.path.join(
     REPO_ROOT, "CIS", "CIS_Microsoft_Azure_Foundations_Benchmark_v7.0.0.json"
 )
-_WIN_SAMPLE_PATH = (
-    r"d:\Rushikesh\ScoutSuite\User\reports\azure_b909db42-2d9c-4404-b79d-dadbe68c869f"
-    r"\scoutsuite-results\scoutsuite_results_scoutsuite-azure-b909db42.js"
-)
-_WSL_SAMPLE_PATH = (
-    "/mnt/d/Rushikesh/ScoutSuite/User/reports/azure_b909db42-2d9c-4404-b79d-dadbe68c869f"
-    "/scoutsuite-results/scoutsuite_results_scoutsuite-azure-b909db42.js"
-)
-SAMPLE_SCAN_PATH = _WIN_SAMPLE_PATH if os.path.isfile(_WIN_SAMPLE_PATH) else _WSL_SAMPLE_PATH
+SAMPLE_SCAN_PATH = os.environ.get("SCOUTSUITE_AZURE_SAMPLE_PATH", "")
 
 
 def _run_async(coro):
